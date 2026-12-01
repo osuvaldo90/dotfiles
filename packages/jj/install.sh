@@ -16,7 +16,13 @@ else
   if [[ "$OS" == "Darwin" ]]; then
     brew install jj
   else
-    JJ_VERSION="$(curl -fSs https://api.github.com/repos/jj-vcs/jj/releases/latest | grep '"tag_name"' | cut -d'"' -f4)"
+    # Read the tag from the releases/latest redirect. The GitHub API has a low
+    # rate limit for requests without a token and returns 403 when it is hit.
+    JJ_VERSION="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/jj-vcs/jj/releases/latest | sed 's#.*/tag/##')"
+    if [[ -z "$JJ_VERSION" || "$JJ_VERSION" == http* ]]; then
+      echo "could not find latest jj version" >&2
+      exit 1
+    fi
     tmpdir=$(mktemp -d)
     curl -fSL "https://github.com/jj-vcs/jj/releases/download/${JJ_VERSION}/jj-${JJ_VERSION}-x86_64-unknown-linux-musl.tar.gz" -o "$tmpdir/jj.tar.gz"
     tar -xzf "$tmpdir/jj.tar.gz" -C "$tmpdir"
